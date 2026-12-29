@@ -70,10 +70,9 @@ In [2]: pp.pprint(json.loads(dset.cfjson.json_dumps()))
                                       'units': 'm'},
                        'data': [0.5, 0.6, 0.7],
                        'shape': ['time']},
-               'time': {'attributes': {'units': 'ISO8601 timestamps'},
-                        'data': ['1970-01-01T00:00:00Z',
-                                 '1970-01-01T00:00:00Z',
-                                 '1970-01-01T00:00:00Z'],
+               'time': {'attributes': {'standard_name': 'time',
+                                       'units': 'days since 2020-01-01'},
+                        'data': [1, 2, 3],
                         'shape': ['time']}}}
 
 In [3]:

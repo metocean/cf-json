@@ -7,6 +7,7 @@ import numpy as np
 import xarray as xr
 
 # pylint: disable=unused-import
+from cfjson.xrdataset import CFJSONinterface
 
 
 class TestDimensionlessVariable(uni.TestCase):
@@ -42,6 +43,32 @@ class TestDimensionlessVariable(uni.TestCase):
 
         ds2 = xr.Dataset()
         ds2.cfjson.from_json(json.dumps(dict1))
+
+
+class TestTimeExport(uni.TestCase):
+
+    def test_numeric_time_roundtrip(self):
+        for values, attrs in [
+            ([1, 2, 3], {'standard_name': 'time', 'units': 'days since 2020-01-01'}),
+            ([-0.5, 1.25], {'units': 'hours since 2020-01-01', 'calendar': '360_day'}),
+            ([7], {}),
+        ]:
+            with self.subTest(values=values):
+                ds = xr.Dataset(coords={'time': ('time', values, attrs)})
+                js = ds.cfjson.json_dumps()
+                time = json.loads(js)['variables']['time']
+                self.assertEqual(time['data'], values)
+                self.assertEqual(time['attributes'], attrs)
+                result = xr.Dataset()
+                result.cfjson.from_json(js)
+                xr.testing.assert_identical(result, ds)
+
+    def test_datetime_time_still_uses_iso8601(self):
+        dates = np.array(['2020-01-01', '2020-01-02'], dtype='datetime64[s]')
+        ds = xr.Dataset(coords={'time': dates})
+        time = json.loads(ds.cfjson.json_dumps())['variables']['time']
+        self.assertEqual(time['attributes']['units'], 'ISO8601 datetimes')
+        self.assertEqual(time['data'], ['2020-01-01T00:00:00Z', '2020-01-02T00:00:00Z'])
 
 
 class TestTimeStringTimezones(uni.TestCase):

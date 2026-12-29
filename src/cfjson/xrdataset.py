@@ -41,6 +41,11 @@ class CFJSONinterface(object):
             print('Failed to export all global_attribute %s'%(att))
             
         res['variables']=OrderedDict()
+        # Numeric CF times are offsets in their own units. Passing them to
+        # pandas.to_datetime would interpret them as nanoseconds since 1970.
+        time = self._obj.variables.get('time')
+        numeric_time = time is not None and time.dtype.kind in 'iuf'
+
         #Put axis variables first
         for special_var in AXIS_VAR:
             if special_var in self._obj.variables.keys():
@@ -49,13 +54,17 @@ class CFJSONinterface(object):
             try:
                 if var=='dum1': #This is a UDS artefact
                     continue
-                if var=='time':
+                if var == 'time' and not numeric_time:
                     res['variables']['time']={
                         'shape':['time'],
                         'attributes':{'units':'ISO8601 datetimes'}
                     }
                     continue
-                vardims=[d for d in self._obj.variables[var].dims if d in res['dimensions']]
+                if var == 'time':
+                    # Keep a single time coordinate one-dimensional too.
+                    vardims = list(self._obj.variables[var].dims)
+                else:
+                    vardims=[d for d in self._obj.variables[var].dims if d in res['dimensions']]
                 varout=mapping.get(var,var)
                 res['variables'][varout]={'attributes':OrderedDict()}
                 if vardims:
@@ -90,7 +99,7 @@ class CFJSONinterface(object):
                 if var=='dum1':
                     continue
                 rawvals=np.atleast_1d(self._obj.variables[var].values.squeeze())
-                if var == 'time':
+                if var == 'time' and not numeric_time:
                     vals=[t.strftime('%Y-%m-%dT%H:%M:%SZ') for t in to_datetime(rawvals)]
                     res['variables'][varout]['data']=vals
                 else:
