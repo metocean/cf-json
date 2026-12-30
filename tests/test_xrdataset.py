@@ -7,6 +7,7 @@ import numpy as np
 import xarray as xr
 
 # pylint: disable=unused-import
+from cfjson import xrdataset  # Register the cfjson dataset accessor
 
 
 class TestDimensionlessVariable(uni.TestCase):
@@ -42,6 +43,35 @@ class TestDimensionlessVariable(uni.TestCase):
 
         ds2 = xr.Dataset()
         ds2.cfjson.from_json(json.dumps(dict1))
+
+
+class TestMixedValues(uni.TestCase):
+
+    def load_values(self, values):
+        ds = xr.Dataset()
+        ds.cfjson.from_json(json.dumps({
+            "dimensions": {"sample": len(values)},
+            "variables": {
+                "x": {"shape": ["sample"], "data": values, "attributes": {}}
+            }
+        }))
+        return ds["x"].values
+
+    def test_null_in_numeric_data(self):
+        for number in (2, 2.5):
+            with self.subTest(number=number):
+                values = self.load_values([number, None])
+                self.assertEqual(values.dtype.kind, "f")
+                np.testing.assert_allclose(values, [number, np.nan])
+
+    def test_strings_prevent_numeric_cast(self):
+        values = self.load_values(["002", 3, None])
+        self.assertEqual(values.tolist(), ["002", 3, None])
+
+    def test_all_null(self):
+        values = self.load_values([None, None])
+        self.assertEqual(values.dtype.kind, "f")
+        self.assertTrue(np.isnan(values).all())
 
 
 class TestTimeStringTimezones(uni.TestCase):
