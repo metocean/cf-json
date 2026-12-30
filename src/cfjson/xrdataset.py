@@ -153,6 +153,12 @@ class CFJSONinterface(object):
             if 'units' in var['attributes'] and 'ISO8601' in var['attributes']['units']:
                 logging.debug('found "ISO8601" in units string, guessing time variable, converting to datetime64')
                 time_strings = var['data']
+                if not var['shape']:
+                    if not isinstance(time_strings, list):
+                        time_strings = [time_strings]
+                    elif len(time_strings) > 1:
+                        msg = 'len(data) > 1 not allowed with empty / missing shape; varname: {}'.format(varname)
+                        raise Exception(msg)
                 time_dt = [dateutil.parser.parse(tx) for tx in time_strings]
                 # If timezone information was provided (e.g., "Z")
                 if any([t.utcoffset() is not None for t in time_dt]):
@@ -161,7 +167,10 @@ class CFJSONinterface(object):
                         time_dt = [t.replace(tzinfo=None) for t in time_dt]
                     else:
                         logging.warning('Mixed timezones (or mixed naive / aware) in input, may lead to dtype=object in output')
-                self._obj[varname] = (var['shape'], time_dt)
+                if var['shape']:
+                    self._obj[varname] = (var['shape'], time_dt)
+                else:
+                    self._obj[varname] = (var['shape'], time_dt[0])
                 logging.debug('copying variable "{}" attributes: {}'.format(varname, var['attributes'].items()))
                 self._obj[varname].attrs = var['attributes']
                 # Potential old units are irrelevant now, and could break xarray's to_netcdf.
